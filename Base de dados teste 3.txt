@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parking Management GWM - Repair (泊车管理 GWM - 维修)</title>
+    <style>
+        /* Estilos Gerais */
+        body { font-family: sans-serif; margin: 20px; background-color: #f4f4f9; }
+        .container { max-width: 1200px; margin: 0 auto; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); }
+        hr { border: 0; border-top: 1px solid #eee; margin: 30px 0; }
+        h1, h2 { color: #333; }
+
+        /* Estilos do Formulário */
+        #form-alocacao label, #form-desalocacao label {
+            display: block;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        #form-alocacao input, #form-alocacao select, #form-alocacao button,
+        #form-desalocacao input, #form-desalocacao button {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            box-sizing: border-box;
+        }
+        #form-alocacao button {
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            border: none;
+            transition: background-color 0.3s;
+        }
+        #form-alocacao button:hover {
+            background-color: #0056b3;
+        }
+
+        /* Estilos de Desalocação */
+        #form-desalocacao button {
+            background-color: #dc3545;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            border: none;
+            transition: background-color 0.3s;
+        }
+        #form-desalocacao button:hover {
+            background-color: #c82333;
+        }
+        .form-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        /* Estilos do Mapa de Estacionamento */
+        #parking-map {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        /* Estilo da Fileira (Line) */
+        .row-section {
+            width: 100%;
+            border: 1px solid #ccc;
+            padding: 10px;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+        }
+        .row-header {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #eee;
+        }
+        .row-spots {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        /* Estilo do Carro/Vaga */
+        .spot {
+            width: 60px;
+            height: 90px;
+            border: 2px solid;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.7em;
+            text-align: center;
+            border-radius: 4px;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .spot:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Vaga VAZIA (Contorno Verde) */
+        .spot.empty {
+            border-color: #28a745;
+            background-color: #e6ffe6;
+            color: #28a745;
+            font-weight: bold;
+        }
+        .spot.empty::before {
+            content: 'LIVRE (免费)';
+            font-size: 0.8em;
+            margin-bottom: 5px;
+        }
+
+        /* Vaga OCUPADA (Contorno Vermelho) */
+        .spot.occupied {
+            border-color: #dc3545;
+            background-color: #ffe6e6;
+            color: #333;
+        }
+        .spot.occupied::before {
+            content: '🚗';
+            font-size: 1.5em;
+            margin-bottom: 5px;
+        }
+        .vin-display {
+            font-weight: bold;
+            word-break: break-all;
+            padding: 2px;
+            border-top: 1px solid #dc3545;
+            margin-top: 5px;
+            width: 90%;
+            font-size: 0.7em;
+        }
+        .date-display {
+            font-size: 0.7em;
+            margin-top: 2px;
+            color: #666;
+            line-height: 1.2;
+        }
+        
+        /* Estilos da Tabela de Estatísticas */
+        #stats-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 1em;
+        }
+        #stats-table th, #stats-table td {
+            border: 1px solid #ccc;
+            padding: 12px;
+            text-align: center;
+        }
+        #stats-table th {
+            background-color: #007bff;
+            color: white;
+        }
+        #stats-table tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🅿️ Parking Management GWM - Repair (泊车管理 GWM - 维修)</h1>
+
+        <div class="form-group">
+            <section id="alocacao">
+                <h2>Alocar Carro (分配车辆)</h2>
+                <form id="form-alocacao">
+                    <label for="vin-number">VIN NUMBER (6 dígitos) (VIN 号码):</label>
+                    <input type="number" id="vin-number" maxlength="6" required pattern="[0-9]{6}" title="Deve conter exatamente 6 dígitos numéricos.">
+
+                    <label for="row">Linha (Line):</label>
+                    <select id="row" required>
+                        <option value="">Selecione a Linha (选择线)</option>
+                        <option value="A">Line A (A 线)</option>
+                        <option value="B">Line B (B 线)</option>
+                        <option value="C">Line C (C 线)</option>
+                        <option value="D">Line D (D 线)</option>
+                        <option value="E">Line E (E 线)</option>
+                        <option value="F">Line F (F 线)</option>
+                    </select>
+
+                    <label for="spot-number">Vagas (1-34) (车位):</label>
+                    <input type="number" id="spot-number" min="1" max="34" required>
+
+                    <button type="submit">Alocar Carro (分配车辆)</button>
+                </form>
+            </section>
+            
+            <section id="desalocacao">
+                <h2>Desalocar Carro (释放车辆)</h2>
+                <form id="form-desalocacao">
+                    <label for="free-row">Linha (Line):</label>
+                    <select id="free-row" required>
+                        <option value="">Selecione a Linha (选择线)</option>
+                        <option value="A">Line A (A 线)</option>
+                        <option value="B">Line B (B 线)</option>
+                        <option value="C">Line C (C 线)</option>
+                        <option value="D">Line D (D 线)</option>
+                        <option value="E">Line E (E 线)</option>
+                        <option value="F">Line F (F 线)</option>
+                    </select>
+
+                    <label for="free-spot-number">Vagas (1-34) (车位):</label>
+                    <input type="number" id="free-spot-number" min="1" max="34" required>
+
+                    <button type="submit">Desalocar Carro (释放车辆)</button>
+                </form>
+                <p style="font-size: 0.9em; margin-top: -10px;">* Clique no carro no mapa para desalocar. (点击地图上的车位以释放)</p>
+            </section>
+        </div>
+        
+        <p id="message" style="margin-top: 10px; font-weight: bold; padding: 10px; border-radius: 4px;"></p>
+
+        <hr>
+
+        <section id="consulta">
+            <h2>Estatísticas e Visualização (统计和视图)</h2>
+            
+            <h3>Estatísticas Atuais (当前统计)</h3>
+            <table id="stats-table">
+                <thead>
+                    <tr>
+                        <th>Total de Vagas (总车位)</th>
+                        <th>Vagas Ocupadas (已占用)</th>
+                        <th>Vagas Livres (空闲)</th>
+                        <th>Taxa de Ocupação (占用率)</th>
+                    </tr>
+                </thead>
+                <tbody id="stats-body">
+                    </tbody>
+            </table>
+            
+            <h3 style="margin-top: 30px;">Visualização do Estacionamento (Total: 204 Vagas) (停车场视图)</h3>
+            <div id="parking-map">
+                </div>
+        </section>
+    </div>
+
+    <script>
+        const ROWS = ['A', 'B', 'C', 'D', 'E', 'F'];
+        const MAX_SPOTS = 34;
+        const TOTAL_SPOTS = ROWS.length * MAX_SPOTS;
+        const STORAGE_KEY = 'parkingData';
+        const messageElement = document.getElementById('message');
+
+        function loadParkingData() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            return data ? JSON.parse(data) : {};
+        }
+
+        function saveParkingData(data) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+
+        function showMessage(text, type = 'info') {
+            messageElement.textContent = text;
+            messageElement.style.color = type === 'success' ? 'green' : (type === 'error' ? 'red' : 'blue');
+            messageElement.style.backgroundColor = type === 'success' ? '#e6ffe6' : (type === 'error' ? '#ffe6e6' : '#e6f0ff');
+        }
+
+        // Função para atualizar a tabela de estatísticas
+        function updateStatsTable(occupiedCount) {
+            const freeCount = TOTAL_SPOTS - occupiedCount;
+            const occupancyRate = ((occupiedCount / TOTAL_SPOTS) * 100).toFixed(2);
+            
+            const statsBody = document.getElementById('stats-body');
+            statsBody.innerHTML = `
+                <tr>
+                    <td>${TOTAL_SPOTS}</td>
+                    <td>${occupiedCount}</td>
+                    <td>${freeCount}</td>
+                    <td>${occupancyRate}%</td>
+                </tr>
+            `;
+        }
+
+        // Função para alocar um carro
+        document.getElementById('form-alocacao').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const vinNumber = document.getElementById('vin-number').value.toUpperCase();
+            const row = document.getElementById('row').value;
+            const spotNumber = parseInt(document.getElementById('spot-number').value);
+            const parkingData = loadParkingData();
+
+            // 1. Validação de VIN NUMBER
+            if (vinNumber.length !== 6 || !/^\d{6}$/.test(vinNumber)) {
+                // ALTERADO: Adicionado Chinês no erro
+                showMessage("Erro (错误): O VIN NUMBER deve conter exatamente 6 dígitos numéricos.", 'error');
+                return;
+            }
+
+            // 2. Validação de VIN NUMBER JÁ ALOCADO
+            const existingEntry = Object.values(parkingData).find(entry => entry.vin === vinNumber);
+            if (existingEntry) {
+                // ALTERADO: Adicionado Chinês no erro
+                showMessage(`Erro (错误): Carro VIN ${vinNumber} já alocado na vaga ${existingEntry.row}${existingEntry.spot}.`, 'error');
+                return;
+            }
+
+            const spotKey = `${row}${spotNumber}`;
+
+            // 3. Validação de VAGA OCUPADA
+            if (parkingData[spotKey]) {
+                // ALTERADO: Adicionado Chinês no erro
+                showMessage(`Erro (错误): A vaga ${spotKey} já está ocupada pelo VIN ${parkingData[spotKey].vin}.`, 'error');
+                return;
+            }
+
+            // 4. ALOCAÇÃO
+            const now = new Date();
+            parkingData[spotKey] = {
+                vin: vinNumber,
+                row: row,
+                spot: spotNumber,
+                timestamp: now.toISOString(),
+                dateFormatted: now.toLocaleDateString('pt-BR') + ' ' + now.toLocaleTimeString('pt-BR')
+            };
+
+            saveParkingData(parkingData);
+            generateParkingMap();
+            
+            showMessage(`Sucesso (成功)! Carro VIN ${vinNumber} alocado em ${spotKey}. Data/Hora: ${parkingData[spotKey].dateFormatted}`, 'success');
+            
+            document.getElementById('form-alocacao').reset();
+        });
+
+        // Função para desalocar um carro
+        function freeSpot(row, spotNumber) {
+            const spotKey = `${row}${spotNumber}`;
+            const parkingData = loadParkingData();
+            
+            if (parkingData[spotKey]) {
+                const vin = parkingData[spotKey].vin;
+                delete parkingData[spotKey];
+                saveParkingData(parkingData);
+                generateParkingMap();
+                showMessage(`Vaga ${spotKey} liberada com sucesso (成功释放). VIN ${vin} saiu.`, 'success');
+            } else {
+                // ALTERADO: Adicionado Chinês no erro
+                showMessage(`Erro (错误): A vaga ${spotKey} já está vazia.`, 'error');
+            }
+        }
+
+        // Lógica de desalocação por formulário
+        document.getElementById('form-desalocacao').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const row = document.getElementById('free-row').value;
+            const spotNumber = parseInt(document.getElementById('free-spot-number').value);
+            
+            if (row && spotNumber) {
+                freeSpot(row, spotNumber);
+            } else {
+                // ALTERADO: Adicionado Chinês no erro
+                showMessage('Erro (错误): Por favor, selecione a Linha e o Número da Vaga.', 'error');
+            }
+            document.getElementById('form-desalocacao').reset();
+        });
+
+
+        // Função para gerar o mapa de consulta
+        function generateParkingMap() {
+            const parkingMap = document.getElementById('parking-map');
+            parkingMap.innerHTML = '';
+            const parkingData = loadParkingData();
+            let occupiedCount = 0;
+
+            ROWS.forEach(row => {
+                const rowSection = document.createElement('div');
+                rowSection.className = 'row-section';
+                rowSection.innerHTML = `<div class="row-header">Line ${row} (线 ${row})</div><div class="row-spots"></div>`;
+                const rowSpotsContainer = rowSection.querySelector('.row-spots');
+
+                for (let i = 1; i <= MAX_SPOTS; i++) {
+                    const spotKey = `${row}${i}`;
+                    const isOccupied = parkingData[spotKey];
+                    
+                    if (isOccupied) {
+                        occupiedCount++;
+                    }
+
+                    const spotElement = document.createElement('div');
+                    spotElement.className = `spot ${isOccupied ? 'occupied' : 'empty'}`;
+                    spotElement.title = isOccupied ? `Vaga: ${spotKey}\nVIN: ${isOccupied.vin}\nAlocado em: ${isOccupied.dateFormatted}\nClique para Desalocar (点击释放)` : `Vaga: ${spotKey}\nStatus: Livre (免费)`;
+                    
+                    // Adiciona o evento de clique para desalocar
+                    spotElement.addEventListener('click', function() {
+                        if (isOccupied) {
+                            if (confirm(`Tem certeza que deseja desalocar o VIN ${isOccupied.vin} da vaga ${spotKey}? (确定要释放车位吗?)`)) {
+                                freeSpot(row, i);
+                            }
+                        } else {
+                            showMessage(`A vaga ${spotKey} já está vazia. (车位已空)`, 'info');
+                        }
+                    });
+
+                    if (isOccupied) {
+                        // Vaga OCUPADA
+                        spotElement.innerHTML = `
+                            <span>${row}${i}</span>
+                            <div class="vin-display">${isOccupied.vin}</div>
+                            <div class="date-display">${isOccupied.dateFormatted}</div>
+                        `;
+                    } else {
+                        // Vaga VAZIA
+                        spotElement.innerHTML = `
+                            <span style="font-size: 1.2em; line-height: 1;">${row}${i}</span>
+                        `;
+                    }
+                    
+                    rowSpotsContainer.appendChild(spotElement);
+                }
+
+                parkingMap.appendChild(rowSection);
+            });
+            
+            // Atualiza a tabela de estatísticas após gerar o mapa
+            updateStatsTable(occupiedCount);
+        }
+
+        // Inicializa o mapa ao carregar a página
+        document.addEventListener('DOMContentLoaded', generateParkingMap);
+    </script>
+</body>
+</html>
